@@ -34,4 +34,17 @@ export default class HRService {
       throw error;
     }
   }
+
+  static async addEmployee(params: { empName: string; empEmail: string }) {
+    try {
+      await createTableIfNotExists('employee_registration', employeeRegistrationTableColumns);
+      const { empName, empEmail } = params;
+      await query(
+        `INSERT INTO employee_registration (emp_name, emp_email) VALUES ($1, $2) RETURNING *`,
+        [empName, empEmail]
+      );
+    } catch (error) {
+      throw error;
+    }
+  }
 }

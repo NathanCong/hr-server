@@ -111,7 +111,7 @@ export async function createTableIfNotExists(
   }
 }
 
-export async function query(sql: string) {
+export async function query(sql: string, values?: string[]) {
   let res = null;
   try {
     // 创建数据库连接
@@ -121,7 +121,7 @@ export async function query(sql: string) {
       return res;
     }
     // 执行 sql 查询
-    res = await currentClient.query(sql);
+    res = await currentClient.query(sql, values);
     // 关闭数据库连接
     await currentClient.end();
     currentClient = null;
