@@ -25,12 +25,13 @@ async function createDatabaseIfNotExists(databaseName: string) {
     const res = await currentClient.query(sql, [databaseName]);
     // 如果数据库不存在则创建
     if (!res.rows[0].exists) {
-      await currentClient.query(`CREATE DATABASE $1;`, [databaseName]);
+      await currentClient.query(`CREATE DATABASE "${databaseName}";`);
     }
     // 断开连接
     await currentClient.end();
     currentClient = null;
   } catch (error) {
+    console.error(error);
     throw error;
   }
 }
@@ -99,8 +100,8 @@ export async function createTableIfNotExists(
           }
           return columnSql;
         })
-        .join(',');
-      await currentClient.query(`CREATE TABLE $1 ( $2 );`, [tableName, tableColumnsSql]);
+        .join(', ');
+      await currentClient.query(`CREATE TABLE "${tableName}" (${tableColumnsSql});`);
     }
     // 关闭数据库连接
     await currentClient.end();
@@ -111,21 +112,21 @@ export async function createTableIfNotExists(
 }
 
 export async function query(sql: string) {
-  let result = null;
+  let res = null;
   try {
     // 创建数据库连接
     await connect();
     // 检测客户端对象
     if (!currentClient) {
-      return result;
+      return res;
     }
     // 执行 sql 查询
-    result = await currentClient.query(sql);
+    res = await currentClient.query(sql);
     // 关闭数据库连接
     await currentClient.end();
     currentClient = null;
     // 返回查询结果
-    return result;
+    return res;
   } catch (error) {
     throw error;
   }
