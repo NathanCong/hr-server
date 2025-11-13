@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 
 let currentClient: PgClient | null = null;
 
-async function createDatabaseIfNotExists() {
+async function createDatabaseIfNotExists(databaseName: string) {
   try {
     // 连接到默认数据库
     currentClient = new Client({
@@ -15,16 +15,17 @@ async function createDatabaseIfNotExists() {
     });
     await currentClient.connect();
     // 检查数据库是否存在
-    const res = await currentClient.query(`
-      SELECT EXISTS(
+    const sql = `
+      SELECT EXISTS (
         SELECT datname
         FROM pg_catalog.pg_database
-        WHERE datname = '${process.env.DATABASE_NAME}'
+        WHERE datname = $1
       );
-    `);
+    `;
+    const res = await currentClient.query(sql, [databaseName]);
     // 如果数据库不存在则创建
     if (!res.rows[0].exists) {
-      await currentClient.query(`CREATE DATABASE "${process.env.DATABASE_NAME}";`);
+      await currentClient.query(`CREATE DATABASE $1;`, [databaseName]);
     }
     // 断开连接
     await currentClient.end();
@@ -42,7 +43,7 @@ async function connect() {
       currentClient = null;
     }
     // 创建数据库（如果它不存在）
-    await createDatabaseIfNotExists();
+    await createDatabaseIfNotExists(process.env.DATABASE_NAME || 'postgres');
     // 连接到目标数据库
     currentClient = new Client({
       host: process.env.DATABASE_HOST,
@@ -57,14 +58,73 @@ async function connect() {
   }
 }
 
+export async function createTableIfNotExists(
+  tableName: string,
+  tableColumns: Array<DatabaseTableColumn>
+) {
+  try {
+    // 创建数据库连接
+    await connect();
+    // 检测客户端对象
+    if (!currentClient) {
+      return;
+    }
+    // 查询数据表
+    const sql = `
+      SELECT EXISTS (
+        SELECT 1
+        FROM information_schema.tables
+        WHERE table_schema = 'public'
+        AND table_name = $1
+      );
+    `;
+    const res = await currentClient.query(sql, [tableName]);
+    // 如果数据库不存在则创建
+    if (!res.rows[0].exists) {
+      const tableColumnsSql = tableColumns
+        .map((item: DatabaseTableColumn) => {
+          const { columnName, columnType, isPrimaryKey, isUnique, isNotNull, defaultValue } = item;
+          let columnSql = `${columnName} ${columnType}`;
+          if (isPrimaryKey) {
+            columnSql += ' PRIMARY KEY';
+          }
+          if (isUnique) {
+            columnSql += ' UNIQUE';
+          }
+          if (isNotNull) {
+            columnSql += ' NOT NULL';
+          }
+          if (defaultValue) {
+            columnSql += ` DEFAULT ${defaultValue}`;
+          }
+          return columnSql;
+        })
+        .join(',');
+      await currentClient.query(`CREATE TABLE $1 ( $2 );`, [tableName, tableColumnsSql]);
+    }
+    // 关闭数据库连接
+    await currentClient.end();
+    currentClient = null;
+  } catch (error) {
+    throw error;
+  }
+}
+
 export async function query(sql: string) {
   let result = null;
   try {
+    // 创建数据库连接
     await connect();
-    if (currentClient) {
-      result = await currentClient.query(sql);
-      await currentClient.end();
+    // 检测客户端对象
+    if (!currentClient) {
+      return result;
     }
+    // 执行 sql 查询
+    result = await currentClient.query(sql);
+    // 关闭数据库连接
+    await currentClient.end();
+    currentClient = null;
+    // 返回查询结果
     return result;
   } catch (error) {
     throw error;
