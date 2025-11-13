@@ -3,13 +3,8 @@ import type { Client as PgClient } from 'pg';
 
 let currentClient: PgClient | null = null;
 
-async function connect() {
+async function createDatabaseIfNotExists() {
   try {
-    // 断开之前的连接（如果存在）
-    if (currentClient) {
-      await currentClient.end();
-      currentClient = null;
-    }
     // 连接到默认数据库
     currentClient = new Client({
       host: process.env.DATABASE_HOST,
@@ -31,7 +26,23 @@ async function connect() {
     if (!res.rows[0].exists) {
       await currentClient.query(`CREATE DATABASE "${process.env.DATABASE_NAME}";`);
     }
+    // 断开连接
     await currentClient.end();
+    currentClient = null;
+  } catch (error) {
+    throw error;
+  }
+}
+
+async function connect() {
+  try {
+    // 断开之前的连接（如果存在）
+    if (currentClient) {
+      await currentClient.end();
+      currentClient = null;
+    }
+    // 创建数据库（如果它不存在）
+    await createDatabaseIfNotExists();
     // 连接到目标数据库
     currentClient = new Client({
       host: process.env.DATABASE_HOST,
@@ -47,21 +58,15 @@ async function connect() {
 }
 
 export async function query(sql: string) {
+  let result = null;
   try {
     await connect();
     if (currentClient) {
-      const res = await currentClient.query(sql);
-      return res;
+      result = await currentClient.query(sql);
+      await currentClient.end();
     }
+    return result;
   } catch (error) {
     throw error;
-  } finally {
-    try {
-      if (currentClient) {
-        await currentClient.end();
-      }
-    } catch (error) {
-      throw error;
-    }
   }
 }
