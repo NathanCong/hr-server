@@ -1,9 +1,7 @@
-export default class TestService {
-  static test() {
-    return Promise.resolve({ message: 'This is a test api.' });
-  }
+import { query } from '@/utils/database';
 
+export default class TestService {
   static async index() {
-    return await TestService.test();
+    return await query('SELECT now();');
   }
 }
