@@ -162,18 +162,18 @@ export default class Database {
           })
           .join(', ');
         await Database.query({ sql: `CREATE TABLE "${tableName}" (${tableColumnNames});` });
-      }
-      // 3.如果存在初始化数据，插入数据
-      if (Array.isArray(tableValues) && tableValues.length > 0) {
-        for (const tableValue of tableValues) {
-          const columns = Object.keys(tableValue);
-          const columnNames = columns.join(', ');
-          const placeholders = columns.map((_, index) => `$${index + 1}`).join(', ');
-          const values = Object.values(tableValue);
-          await Database.query({
-            sql: `INSERT INTO "${tableName}" (${columnNames}) VALUES (${placeholders});`,
-            values,
-          });
+        // 3.如果存在初始化数据，插入数据
+        if (Array.isArray(tableValues) && tableValues.length > 0) {
+          for (const tableValue of tableValues) {
+            const columns = Object.keys(tableValue);
+            const columnNames = columns.join(', ');
+            const placeholders = columns.map((_, index) => `$${index + 1}`).join(', ');
+            const values = Object.values(tableValue);
+            await Database.query({
+              sql: `INSERT INTO "${tableName}" (${columnNames}) VALUES (${placeholders});`,
+              values,
+            });
+          }
         }
       }
     } catch (error) {

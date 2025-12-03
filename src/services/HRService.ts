@@ -88,10 +88,10 @@ export default class HRService {
           const newItem: Record<string, unknown> = {};
           Object.keys(item).forEach(key => {
             const newKey = key.replace(/_([a-z])/g, (_, char) => char.toUpperCase());
-            if (newKey === 'created_at') {
-              newItem.createTime = dayjs(item[key]).format('YYYY-MM-DD HH:mm:ss');
-            } else if (newKey === 'modified_at') {
-              newItem.modifyTime = dayjs(item[key]).format('YYYY-MM-DD HH:mm:ss');
+            if (newKey === 'createdAt') {
+              newItem.createTime = item[key] && dayjs(item[key]).format('YYYY-MM-DD HH:mm:ss');
+            } else if (newKey === 'modifiedAt') {
+              newItem.modifyTime = item[key] && dayjs(item[key]).format('YYYY-MM-DD HH:mm:ss');
             } else {
               newItem[newKey] = item[key];
             }
