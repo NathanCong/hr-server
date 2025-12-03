@@ -1,50 +1,71 @@
 import type { Context } from 'koa';
-import { checkRequestParams } from '@/utils/request';
+import type {
+  GetEmployeesParams,
+  AddEmployeeParams,
+  DelEmployeeParams,
+} from '@/services/HRService';
+import Request from '@/utils/Request';
 import HRService from '@/services/HRService';
-import { formatSuccessResponse, formatFailureResponse } from '@/utils/response';
-import dayjs from 'dayjs';
+import Response from '@/utils/Response';
 
 export default class HRController {
+  /**
+   * 获取员工列表
+   */
   static async getEmployees(ctx: Context) {
+    // 参数检测
+    const requestParams = ctx.request.query as GetEmployeesParams;
+    const requiredParams = ['pageNum', 'pageSize'];
+    const { success, message } = Request.checkRequestParams(requestParams, requiredParams);
+    if (!success) {
+      ctx.body = Response.formatFailureResponse(message);
+      return;
+    }
+    // 执行查询
     try {
-      const res = await HRService.getEmployees();
-      const total = res?.length || 0;
-      const list =
-        res?.map(item => {
-          const { emp_id, emp_name, emp_email, created_at } = item;
-          return {
-            empId: emp_id,
-            empName: emp_name,
-            empEmail: emp_email,
-            createTime: dayjs(created_at).format('YYYY-MM-DD HH:mm:ss'),
-          };
-        }) || [];
-      ctx.body = formatSuccessResponse({ list, total });
+      const data = await HRService.getEmployees(requestParams);
+      ctx.body = Response.formatSuccessResponse(data);
     } catch (err) {
-      if (err instanceof Error) {
-        ctx.body = formatFailureResponse(err.message);
-      } else {
-        ctx.body = formatFailureResponse('获取员工列表失败');
-      }
+      ctx.body = Response.formatFailureResponse(err instanceof Error ? err.message : '未知错误');
     }
   }
 
+  /**
+   * 添加员工
+   */
   static async addEmployee(ctx: Context) {
+    // 参数检测
+    const requestParams = ctx.request.body as AddEmployeeParams;
+    const requiredParams = ['empId', 'empName', 'empEmail', 'empStatus', 'creator'];
+    const { success, message } = Request.checkRequestParams(requestParams, requiredParams);
+    if (!success) {
+      ctx.body = Response.formatFailureResponse(message);
+      return;
+    }
+    // 执行添加
     try {
-      const params = ctx.request.body as AddEmployeeRequestParams;
-      const { success, message } = checkRequestParams(params, ['empName', 'empEmail']);
-      if (!success) {
-        ctx.body = formatFailureResponse(message);
-        return;
-      }
-      await HRService.addEmployee(params);
-      ctx.body = formatSuccessResponse(null);
+      await HRService.addEmployee(requestParams);
+      ctx.body = Response.formatSuccessResponse(null);
     } catch (err) {
-      if (err instanceof Error) {
-        ctx.body = formatFailureResponse(err.message);
-      } else {
-        ctx.body = formatFailureResponse('添加新员工失败');
-      }
+      ctx.body = Response.formatFailureResponse(err instanceof Error ? err.message : '未知错误');
+    }
+  }
+
+  static async delEmployee(ctx: Context) {
+    // 参数检测
+    const requestParams = ctx.request.body as DelEmployeeParams;
+    const requiredParams = ['empId'];
+    const { success, message } = Request.checkRequestParams(requestParams, requiredParams);
+    if (!success) {
+      ctx.body = Response.formatFailureResponse(message);
+      return;
+    }
+    // 执行删除
+    try {
+      await HRService.delEmployee(requestParams);
+      ctx.body = Response.formatSuccessResponse(null);
+    } catch (err) {
+      ctx.body = Response.formatFailureResponse(err instanceof Error ? err.message : '未知错误');
     }
   }
 }

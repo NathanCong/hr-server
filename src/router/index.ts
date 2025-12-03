@@ -12,5 +12,6 @@ router.get('/getEmployees', HRController.getEmployees);
 
 // post 请求
 router.post('/addEmployee', HRController.addEmployee);
+router.post('/delEmployee', HRController.delEmployee);
 
 export default router;

@@ -1,7 +1,8 @@
-import { query } from '@/utils/database';
+import Database from '@/utils/Database';
 
 export default class TestService {
   static async index() {
-    return await query('SELECT now();');
+    // 执行数据库查询
+    return await Database.query({ sql: 'SELECT now();' });
   }
 }
