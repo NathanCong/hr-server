@@ -98,9 +98,9 @@ export default class HRService {
           });
           return newItem;
         }),
-        pageNum,
-        pageSize,
-        total: parseInt(totalResult.rows[0].total, 10),
+        pageNum: Number(pageNum),
+        pageSize: Number(pageSize),
+        total: Number(totalResult.rows[0].total),
       };
     } catch (error) {
       throw error;
