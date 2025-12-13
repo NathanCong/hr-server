@@ -1,20 +1,16 @@
 import type { Context } from 'koa';
-import type {
-  GetEmployeesParams,
-  AddEmployeeParams,
-  DelEmployeeParams,
-} from '@/services/HRService';
+import type { SearchEmployeesParams, InsertEmployeeParams } from '@/services/HRService';
 import Request from '@/utils/Request';
 import HRService from '@/services/HRService';
 import Response from '@/utils/Response';
 
 export default class HRController {
   /**
-   * 获取员工列表
+   * 查询员工
    */
-  static async getEmployees(ctx: Context) {
+  static async search(ctx: Context) {
     // 参数检测
-    const requestParams = ctx.request.query as GetEmployeesParams;
+    const requestParams = ctx.request.query as SearchEmployeesParams;
     const requiredParams = ['pageNum', 'pageSize'];
     const { success, message } = Request.checkRequestParams(requestParams, requiredParams);
     if (!success) {
@@ -23,19 +19,21 @@ export default class HRController {
     }
     // 执行查询
     try {
-      const data = await HRService.getEmployees(requestParams);
-      ctx.body = Response.formatSuccessResponse(data);
-    } catch (err) {
-      ctx.body = Response.formatFailureResponse(err instanceof Error ? err.message : '未知错误');
+      const result = await HRService.searchEmployees(requestParams);
+      ctx.body = Response.formatSuccessResponse(result);
+    } catch (error) {
+      ctx.body = Response.formatFailureResponse(
+        error instanceof Error ? error.message : '未知错误'
+      );
     }
   }
 
   /**
    * 添加员工
    */
-  static async addEmployee(ctx: Context) {
+  static async insert(ctx: Context) {
     // 参数检测
-    const requestParams = ctx.request.body as AddEmployeeParams;
+    const requestParams = ctx.request.body as InsertEmployeeParams;
     const requiredParams = ['empId', 'empName', 'empEmail', 'empStatus', 'creator'];
     const { success, message } = Request.checkRequestParams(requestParams, requiredParams);
     if (!success) {
@@ -44,16 +42,21 @@ export default class HRController {
     }
     // 执行添加
     try {
-      await HRService.addEmployee(requestParams);
-      ctx.body = Response.formatSuccessResponse(null);
-    } catch (err) {
-      ctx.body = Response.formatFailureResponse(err instanceof Error ? err.message : '未知错误');
+      const result = await HRService.insertEmployee(requestParams);
+      ctx.body = Response.formatSuccessResponse({ result });
+    } catch (error) {
+      ctx.body = Response.formatFailureResponse(
+        error instanceof Error ? error.message : '未知错误'
+      );
     }
   }
 
-  static async delEmployee(ctx: Context) {
+  /**
+   * 删除员工
+   */
+  static async delete(ctx: Context) {
     // 参数检测
-    const requestParams = ctx.request.body as DelEmployeeParams;
+    const requestParams = ctx.request.body as { empId: string };
     const requiredParams = ['empId'];
     const { success, message } = Request.checkRequestParams(requestParams, requiredParams);
     if (!success) {
@@ -61,11 +64,14 @@ export default class HRController {
       return;
     }
     // 执行删除
+    const { empId } = requestParams;
     try {
-      await HRService.delEmployee(requestParams);
-      ctx.body = Response.formatSuccessResponse(null);
-    } catch (err) {
-      ctx.body = Response.formatFailureResponse(err instanceof Error ? err.message : '未知错误');
+      const result = await HRService.deleteEmployee(empId);
+      ctx.body = Response.formatSuccessResponse({ result });
+    } catch (error) {
+      ctx.body = Response.formatFailureResponse(
+        error instanceof Error ? error.message : '未知错误'
+      );
     }
   }
 }

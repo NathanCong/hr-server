@@ -1,7 +1,7 @@
 import Database from '@/utils/Database';
 import dayjs from 'dayjs';
 
-export interface GetEmployeesParams {
+export interface SearchEmployeesParams {
   empId?: string;
   empName?: string;
   empEmail?: string;
@@ -11,14 +11,14 @@ export interface GetEmployeesParams {
   [key: string]: unknown;
 }
 
-interface GetEmployeesResult {
+interface SearchEmployeesResult {
   list: Array<unknown>;
   pageNum: number;
   pageSize: number;
   total: number;
 }
 
-export interface AddEmployeeParams {
+export interface InsertEmployeeParams {
   empId: string;
   empName: string;
   empEmail: string;
@@ -27,80 +27,74 @@ export interface AddEmployeeParams {
   [key: string]: unknown;
 }
 
-export interface DelEmployeeParams {
-  empId: string;
-  [key: string]: unknown;
-}
-
 export default class HRService {
   /**
-   * 获取员工列表
+   * 查询员工
    */
-  static async getEmployees(params: GetEmployeesParams): Promise<GetEmployeesResult> {
+  static async searchEmployees(params: SearchEmployeesParams): Promise<SearchEmployeesResult> {
     // 生成基础 SQL 语句
-    let getListSql = 'SELECT * FROM employee_base';
-    let getTotalSql = 'SELECT COUNT(*) as total FROM employee_base';
+    let sql1 = 'SELECT * FROM employee_base';
+    let sql2 = 'SELECT COUNT(*) as total FROM employee_base';
     const conditions: string[] = [];
-    const getListValues: Array<unknown> = [];
-    const getTotalValues: Array<unknown> = [];
+    const values1: Array<unknown> = [];
+    const values2: Array<unknown> = [];
     // 生成 WHERE 查询条件
     const isDeleted = false;
     conditions.push(`is_delete = $${conditions.length + 1}`);
-    getListValues.push(isDeleted);
-    getTotalValues.push(isDeleted);
+    values1.push(isDeleted);
+    values2.push(isDeleted);
     const { empId, empName, empEmail, empStatus } = params;
     if (empId) {
       conditions.push(`emp_id = $${conditions.length + 1}`);
-      getListValues.push(empId);
-      getTotalValues.push(empId);
+      values1.push(empId);
+      values2.push(empId);
     }
     if (empName) {
       conditions.push(`emp_name LIKE $${conditions.length + 1}`);
-      getListValues.push(`%${empName}%`);
-      getTotalValues.push(`%${empName}%`);
+      values1.push(`%${empName}%`);
+      values2.push(`%${empName}%`);
     }
     if (empEmail) {
       conditions.push(`emp_email = $${conditions.length + 1}`);
-      getListValues.push(empEmail);
-      getTotalValues.push(empEmail);
+      values1.push(empEmail);
+      values2.push(empEmail);
     }
     if (empStatus) {
       conditions.push(`emp_status = $${conditions.length + 1}`);
-      getListValues.push(empStatus);
-      getTotalValues.push(empStatus);
+      values1.push(empStatus);
+      values2.push(empStatus);
     }
     if (conditions.length > 0) {
       const whereSql = ` WHERE ${conditions.join(' AND ')}`;
-      getListSql += whereSql;
-      getTotalSql += whereSql;
+      sql1 += whereSql;
+      sql2 += whereSql;
     }
     // 生成 LIMIT 分页
     const { pageNum, pageSize } = params;
-    getListSql += ` LIMIT $${conditions.length + 1} OFFSET $${conditions.length + 2}`;
-    getListValues.push(pageSize, (pageNum - 1) * pageSize);
+    sql1 += ` LIMIT $${conditions.length + 1} OFFSET $${conditions.length + 2}`;
+    values1.push(pageSize, (pageNum - 1) * pageSize);
     try {
-      const [listResult, totalResult] = await Promise.all([
-        Database.query({ sql: getListSql, values: getListValues }),
-        Database.query({ sql: getTotalSql, values: getTotalValues }),
+      const [result1, result2] = await Promise.all([
+        Database.query({ sql: sql1, values: values1 }),
+        Database.query({ sql: sql2, values: values2 }),
       ]);
       return {
-        list: listResult.rows.map(item => {
+        list: result1.rows.map(item => {
           const newItem: Record<string, unknown> = {};
           Object.keys(item).forEach(key => {
-            const newKey = key.replace(/_([a-z])/g, (_, char) => char.toUpperCase());
-            if (newKey === 'createdAt') {
-              newItem.createTime = item[key] && dayjs(item[key]).format('YYYY-MM-DD HH:mm:ss');
-            } else if (newKey === 'modifiedAt') {
-              newItem.modifyTime = item[key] && dayjs(item[key]).format('YYYY-MM-DD HH:mm:ss');
-            } else {
-              newItem[newKey] = item[key];
+            const newItemKey = key.replace(/_([a-z])/g, (_, char) => char.toUpperCase());
+            const itemValue = item[key];
+            if (['createdAt', 'modifiedAt'].includes(newItemKey)) {
+              newItem[newItemKey] = itemValue && dayjs(itemValue).format('YYYY-MM-DD HH:mm:ss');
+              return;
             }
+            newItem[newItemKey] = itemValue;
           });
           return newItem;
         }),
         pageNum: Number(pageNum),
         pageSize: Number(pageSize),
-        total: Number(totalResult.rows[0].total),
+        total: Number(result2.rows[0].total),
       };
     } catch (error) {
       throw error;
@@ -110,14 +104,15 @@ export default class HRService {
   /**
    * 添加员工
    */
-  static async addEmployee(params: AddEmployeeParams): Promise<boolean> {
+  static async insertEmployee(params: InsertEmployeeParams): Promise<boolean> {
     try {
       const { empId, empName, empEmail, empStatus, creator } = params;
-      const result = await Database.query({
-        sql: `INSERT INTO employee_base (emp_id, emp_name, emp_email, emp_status, creator) VALUES ($1, $2, $3, $4, $5)`,
+      const { rowCount } = await Database.query({
+        sql: `INSERT INTO employee_base (emp_id, emp_name, emp_email, emp_status, creator)
+              VALUES ($1, $2, $3, $4, $5)`,
         values: [empId, empName, empEmail, empStatus, creator],
       });
-      return Number(result.rowCount) > 0;
+      return Number(rowCount) > 0;
     } catch (error) {
       throw error;
     }
@@ -126,13 +121,15 @@ export default class HRService {
   /**
    * 删除员工（软删除）
    */
-  static async delEmployee(params: DelEmployeeParams): Promise<boolean> {
+  static async deleteEmployee(empId: string): Promise<boolean> {
     try {
-      const result = await Database.query({
-        sql: `UPDATE employee_base SET is_delete = $1 WHERE emp_id = $2`,
-        values: [true, params.empId],
+      const { rowCount } = await Database.query({
+        sql: `UPDATE employee_base
+              SET is_delete = $1
+              WHERE emp_id = $2`,
+        values: [true, empId],
       });
-      return Number(result.rowCount) > 0;
+      return Number(rowCount) > 0;
     } catch (error) {
       throw error;
     }

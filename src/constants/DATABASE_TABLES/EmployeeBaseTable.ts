@@ -70,13 +70,5 @@ export default class EmployeeBaseTable {
   /**
    * 表数据
    */
-  static readonly values = [
-    {
-      emp_id: 'HE0001',
-      emp_name: '丛雨楠',
-      emp_email: 'congyunan@126.com',
-      emp_status: 2,
-      creator: 'System',
-    },
-  ];
+  static readonly values = [];
 }
