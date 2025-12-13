@@ -43,7 +43,11 @@ export default class HRController {
     // 执行添加
     try {
       const result = await HRService.insertEmployee(requestParams);
-      ctx.body = Response.formatSuccessResponse({ result });
+      if (result) {
+        ctx.body = Response.formatSuccessResponse(null);
+      } else {
+        ctx.body = Response.formatFailureResponse('添加员工失败');
+      }
     } catch (error) {
       ctx.body = Response.formatFailureResponse(
         error instanceof Error ? error.message : '未知错误'
@@ -67,7 +71,11 @@ export default class HRController {
     const { empId } = requestParams;
     try {
       const result = await HRService.deleteEmployee(empId);
-      ctx.body = Response.formatSuccessResponse({ result });
+      if (result) {
+        ctx.body = Response.formatSuccessResponse(null);
+      } else {
+        ctx.body = Response.formatFailureResponse('删除员工失败');
+      }
     } catch (error) {
       ctx.body = Response.formatFailureResponse(
         error instanceof Error ? error.message : '未知错误'
